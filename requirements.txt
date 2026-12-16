@@ -3,7 +3,7 @@
 
 # --- Core ---
 anthropic[mcp]>=0.40      # Claude API client + MCP tool-conversion helpers
-mcp>=1.2                  # Model Context Protocol Python SDK
+mcp>=2.3,<3               # Model Context Protocol Python SDK (v2 API: MCPServer / Client)
 httpx>=0.27              # HTTP client used to call the Airflow REST API
 python-dotenv>=1.0        # Loads .env for local development
 

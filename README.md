@@ -51,7 +51,7 @@ Full setup and the one-command demo path land in Phase 7.
 
 - [x] Phase 1 — Project scaffolding
 - [x] Phase 2 — Local Airflow + sample DAGs
-- [ ] Phase 3 — Airflow MCP server
+- [x] Phase 3 — Airflow MCP server
 - [ ] Phase 4 — Diagnosis agent
 - [ ] Phase 5 — CLI interface
 - [ ] Phase 6 — Tests
