@@ -1,6 +1,6 @@
 # --- Secrets (never commit) ---
 .env
-My_Project_notes.txt
+My_Project_notes*.txt
 
 # --- Python ---
 __pycache__/
