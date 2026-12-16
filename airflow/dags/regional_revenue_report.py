@@ -1,12 +1,7 @@
-"""Intentionally broken DAG: schema drift / bad SQL.
+"""Regional revenue report.
 
-`setup_reporting_db` builds a small SQLite table using the *new* column names
-an upstream team shipped last week (`order_date`, `revenue_amount`). Nobody
-updated this report, so `query_regional_revenue` still selects the *old*
-column name (`region`), which was dropped. This is a very common real-world
-failure mode: the query fails with `sqlite3.OperationalError: no such
-column: region`, not because the data is missing but because the schema
-moved out from under the report.
+Stages the latest revenue snapshot into the reporting database, aggregates
+revenue by region, and publishes the report.
 """
 from __future__ import annotations
 
@@ -16,27 +11,26 @@ from pathlib import Path
 
 from airflow.decorators import dag, task
 
-DEFAULT_ARGS = {"owner": "agentic-airflow-monitor", "retries": 0}
+DEFAULT_ARGS = {"owner": "analytics-eng", "retries": 0}
 DB_PATH = Path("/tmp/agentic_airflow_monitor/revenue.db")
 
 
 @dag(
-    dag_id="broken_revenue_report",
-    description="Intentionally broken: report query references a column dropped in a schema change.",
+    dag_id="regional_revenue_report",
+    description="Daily revenue by region for the finance dashboard.",
     default_args=DEFAULT_ARGS,
     schedule=None,
     start_date=datetime(2026, 1, 1),
     catchup=False,
-    tags=["broken", "bad-sql", "schema-drift"],
+    tags=["finance", "reporting"],
 )
-def broken_revenue_report():
+def regional_revenue_report():
     @task
-    def setup_reporting_db() -> str:
+    def stage_revenue_snapshot() -> str:
+        """Load the latest snapshot from the upstream revenue model."""
         DB_PATH.parent.mkdir(parents=True, exist_ok=True)
         conn = sqlite3.connect(DB_PATH)
         conn.execute("DROP TABLE IF EXISTS revenue")
-        # Current schema — "region" was renamed to "market_segment" in last
-        # week's upstream migration, and this report was never updated.
         conn.execute(
             """
             CREATE TABLE revenue (
@@ -60,7 +54,6 @@ def broken_revenue_report():
     @task
     def query_regional_revenue(db_path: str) -> dict:
         conn = sqlite3.connect(db_path)
-        # BUG: "region" no longer exists — it was renamed to "market_segment".
         cursor = conn.execute(
             "SELECT region, SUM(revenue_amount) FROM revenue GROUP BY region"
         )
@@ -69,10 +62,10 @@ def broken_revenue_report():
         return {"rows": rows}
 
     @task
-    def load_report(report: dict) -> None:
-        print(f"Loaded regional revenue report: {report}")
+    def publish_report(report: dict) -> None:
+        print(f"Published regional revenue report: {report}")
 
-    load_report(query_regional_revenue(setup_reporting_db()))
+    publish_report(query_regional_revenue(stage_revenue_snapshot()))
 
 
-broken_revenue_report()
+regional_revenue_report()

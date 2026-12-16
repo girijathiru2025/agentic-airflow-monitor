@@ -19,15 +19,21 @@ well-documented.
 
 ## The three DAGs
 
-| DAG | Behavior | Root cause |
+| DAG | Behavior | Root cause (planted on purpose) |
 |---|---|---|
 | `daily_sales_etl` | Always succeeds | — (control case; the agent should leave it alone) |
-| `broken_revenue_report` | Fails on the 2nd task | Schema drift: the report's SQL still selects a column (`region`) that an upstream migration renamed to `market_segment` |
-| `broken_file_ingestion` | Fails on the 1st task | Missing upstream dependency: an external export file the DAG expects is never created |
+| `regional_revenue_report` | Fails on the 2nd task | Schema drift: the report's SQL still selects a column (`region`) that the upstream snapshot now calls `market_segment` |
+| `partner_file_ingestion` | Fails on the 1st task | Missing upstream dependency: the partner's export file the DAG expects never arrives |
 
-Two different broken DAGs on purpose — the diagnosis agent needs more than
+Two different failing DAGs on purpose — the diagnosis agent needs more than
 one root-cause pattern to actually demonstrate reasoning, not just log
 pattern-matching against a single failure signature.
+
+**The DAG code deliberately contains no hints.** No "BUG" comments, no
+"broken" tags or names: they read like ordinary production DAGs. The agent
+reads the DAG source while diagnosing, so any explanatory comment would let
+it copy the answer instead of working it out from the logs and code. This
+README is the only place the planted bugs are documented.
 
 ## Running it
 
