@@ -56,7 +56,7 @@ async def main() -> None:
         runs = show("list_dag_runs(state='failed', limit=5)",
                     await client.call_tool("list_dag_runs", {"state": "failed", "limit": 5}))
         if not runs:
-            print("\nNo failed runs found - trigger a broken DAG in the Airflow UI first.")
+            print("\nNo failed runs found - trigger regional_revenue_report or partner_file_ingestion in the Airflow UI first.")
             return
         run = runs[0]
         dag_id, run_id = run["dag_id"], run["dag_run_id"]

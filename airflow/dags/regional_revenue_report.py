@@ -3,6 +3,7 @@
 Stages the latest revenue snapshot into the reporting database, aggregates
 revenue by region, and publishes the report.
 """
+
 from __future__ import annotations
 
 import sqlite3
@@ -31,15 +32,13 @@ def regional_revenue_report():
         DB_PATH.parent.mkdir(parents=True, exist_ok=True)
         conn = sqlite3.connect(DB_PATH)
         conn.execute("DROP TABLE IF EXISTS revenue")
-        conn.execute(
-            """
+        conn.execute("""
             CREATE TABLE revenue (
                 order_date TEXT,
                 market_segment TEXT,
                 revenue_amount REAL
             )
-            """
-        )
+            """)
         conn.executemany(
             "INSERT INTO revenue VALUES (?, ?, ?)",
             [

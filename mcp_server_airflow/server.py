@@ -111,7 +111,7 @@ async def get_failed_tasks(dag_id: str, dag_run_id: str) -> dict[str, Any]:
     ("upstream_failed") — useful for judging the blast radius.
 
     Args:
-        dag_id: The DAG id, e.g. "broken_revenue_report".
+        dag_id: The DAG id, e.g. "regional_revenue_report".
         dag_run_id: The run id from list_dag_runs, e.g. "manual__2026-12-16T04:53:11+00:00".
     """
     try:
