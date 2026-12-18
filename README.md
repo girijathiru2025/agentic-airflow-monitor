@@ -4,14 +4,12 @@ An agentic assistant that monitors Airflow DAG runs, diagnoses failures, and
 proposes or applies fixes — built with the **Model Context Protocol (MCP)** and
 the **Anthropic Claude API**.
 
-> ⚠️ **Work in progress.** This project is being built in phases. This README is
-> a stub and will be finalized (architecture diagram, sample diagnosis output,
-> full setup + demo walkthrough) in the last phase.
+In progress: Phases 1–4 (local Airflow, MCP server, diagnosis agent) are working. CLI, tests and docs are next.
 
 ## What it does
 
 1. A local **Airflow** instance runs a few sample DAGs, including intentionally
-   broken ones (bad SQL, missing upstream file, timeout).
+   broken ones (schema drift in a report's SQL, a missing upstream partner file).
 2. A custom **MCP server** wraps the Airflow REST API and exposes tools like
    `list_dag_runs`, `get_failed_tasks`, `get_task_logs`, `clear_and_retry_task`,
    and `get_dag_source`.
@@ -37,15 +35,77 @@ agentic-airflow-monitor/
 └── requirements.txt      # Python deps for the MCP server + agent
 ```
 
-## Setup (preview)
+## Quick start
+
+Prerequisites: Docker Desktop, Python 3.11+, and an Anthropic API key.
 
 ```bash
-python -m venv .venv && source .venv/bin/activate   # or .venv\Scripts\Activate.ps1 on Windows
+# 1. Start Airflow (webserver on http://localhost:8080, login airflow / airflow)
+cd airflow
+cp .env.example .env
+docker compose up airflow-init     # one-off: migrate the db + create the admin user
+docker compose up -d
+cd ..
+
+# 2. Install the MCP server + agent
+python -m venv .venv
+source .venv/bin/activate          # Windows: .venv\Scripts\Activate.ps1
 pip install -r requirements.txt
-cp .env.example .env        # then add your ANTHROPIC_API_KEY
+cp .env.example .env               # then set ANTHROPIC_API_KEY in .env
+
+# 3. Make something fail: in the Airflow UI, trigger all three DAGs
+#    (daily_sales_etl succeeds; the other two fail on purpose)
+
+# 4. Run one monitoring pass
+python -m agent
 ```
 
-Full setup and the one-command demo path land in Phase 7.
+The agent finds every DAG whose latest run failed, investigates each one
+through the MCP server, prints a diagnosis, and drafts an issue under
+`issues/`. Auto-retry stays off unless you set `AUTO_REMEDIATE=true` in `.env`.
+Even then it only retries when Claude rates the failure retry-safe with high
+confidence.
+
+To check the MCP server on its own, without calling Claude, run
+`python scripts/try_mcp_server.py`.
+
+## Sample diagnosis
+
+This is a real diagnosis the agent produced for `partner_file_ingestion`,
+where the partner's daily CSV never arrived. Claude used read-only tools in
+order (failed tasks, then the task log, then the DAG source) and returned
+this schema-validated `Diagnosis`:
+
+```json
+{
+  "failed_task_id": "check_export_available",
+  "category": "missing_upstream_data",
+  "root_cause": "The DAG's sensor-style check found no partner export at the hardcoded path, so it raised FileNotFoundError and the downstream load_export_to_warehouse task was skipped as upstream_failed. The partner's daily CSV drop did not arrive in the expected incoming directory before this run started (the run was manual, triggered at 00:10 UTC).",
+  "evidence": [
+    "FileNotFoundError: Export file not found: /tmp/agentic_***_monitor/incoming/daily_export.csv",
+    "File \"/opt/airflow/dags/partner_file_ingestion.py\", line 30, in check_export_available",
+    "raise FileNotFoundError(f\"Export file not found: {EXPORT_PATH}\")",
+    "EXPORT_PATH = Path(\"/tmp/agentic_airflow_monitor/incoming/daily_export.csv\")"
+  ],
+  "confidence": "high",
+  "suggested_fix": "Confirm with the data-ingestion owner and the partner's system whether today's daily_export.csv was produced and delivered to /tmp/agentic_airflow_monitor/incoming/ on this worker. If the file was delivered late, re-trigger the DAG after it lands. If the partner drop is expected to be ongoing, consider scheduling the DAG after the partner's delivery time or adding a sensor (e.g. FileSensor with a timeout and alerting) instead of failing immediately. Also verify that the path is on a filesystem shared with the partner's delivery process, since /tmp paths on a worker are easy to miss.",
+  "retry_safe": false,
+  "retry_rationale": "The failure is a missing upstream input; an immediate retry will fail again unless the partner file has arrived, which cannot be verified from here, and the task is configured with retries=0."
+}
+```
+
+Things worth noticing:
+
+- **It refused to retry.** Retrying a missing-file failure only produces
+  another failure, so `retry_safe` is `false` and the policy code drafted an
+  issue instead of calling `clear_and_retry_task`.
+- **The evidence spans both log and code.** The first evidence line comes
+  from the task log and the last from the DAG source. The `***` in the log
+  line is Airflow masking the string `airflow`, which is also the local
+  password. The agent's prompt explains this so the masked path doesn't
+  confuse it.
+- **The cost is small.** A diagnosis like this uses about 16k input tokens,
+  mostly served from the prompt cache.
 
 ## Build progress
 
