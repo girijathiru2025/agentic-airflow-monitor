@@ -24,6 +24,7 @@ class Settings:
     model: str
     auto_remediate: bool
     issues_dir: Path
+    db_path: Path         # SQLite diagnosis history
     max_tool_rounds: int  # safety cap on the agent loop per failed run
 
     @classmethod
@@ -32,5 +33,6 @@ class Settings:
             model=os.environ.get("ANTHROPIC_MODEL", "claude-haiku-5-5"),
             auto_remediate=_bool("AUTO_REMEDIATE", False),
             issues_dir=(REPO_ROOT / os.environ.get("ISSUES_DIR", "issues")).resolve(),
+            db_path=(REPO_ROOT / os.environ.get("DIAGNOSES_DB", "diagnoses.db")).resolve(),
             max_tool_rounds=int(os.environ.get("MAX_TOOL_ROUNDS", "10")),
         )

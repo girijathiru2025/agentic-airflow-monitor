@@ -12,6 +12,7 @@ offers the same tools and the agent works unchanged.
 from __future__ import annotations
 
 import json
+import os
 import sys
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
@@ -73,6 +74,11 @@ async def connect() -> AsyncIterator[AirflowTools]:
         command=sys.executable,  # same Python/venv as the agent
         args=["-m", "mcp_server_airflow"],
         cwd=str(REPO_ROOT),
+        # The SDK starts the server with a minimal environment (PATH etc.), so
+        # forward the Airflow settings explicitly - otherwise an AIRFLOW_* var
+        # set in the shell would be silently ignored in favour of .env. Only
+        # AIRFLOW_* is passed: the server never needs the Anthropic API key.
+        env={k: v for k, v in os.environ.items() if k.startswith("AIRFLOW_")},
     )
     async with Client(params) as client:
         listing = await client.list_tools()

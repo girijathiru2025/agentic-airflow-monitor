@@ -4,7 +4,7 @@ An agentic assistant that monitors Airflow DAG runs, diagnoses failures, and
 proposes or applies fixes — built with the **Model Context Protocol (MCP)** and
 the **Anthropic Claude API**.
 
-In progress: Phases 1–4 (local Airflow, MCP server, diagnosis agent) are working. CLI, tests and docs are next.
+In progress: Phases 1–5 (local Airflow, MCP server, diagnosis agent, CLI with history) are working. Tests and docs are next.
 
 ## What it does
 
@@ -57,14 +57,32 @@ cp .env.example .env               # then set ANTHROPIC_API_KEY in .env
 #    (daily_sales_etl succeeds; the other two fail on purpose)
 
 # 4. Run one monitoring pass
-python -m agent
+python -m agent diagnose
 ```
 
 The agent finds every DAG whose latest run failed, investigates each one
-through the MCP server, prints a diagnosis, and drafts an issue under
-`issues/`. Auto-retry stays off unless you set `AUTO_REMEDIATE=true` in `.env`.
+through the MCP server, prints a diagnosis, drafts an issue under `issues/`,
+and logs the result to a local SQLite file (`diagnoses.db`). Auto-retry stays
+off unless you set `AUTO_REMEDIATE=true` in `.env` or pass `--auto-remediate`.
 Even then it only retries when Claude rates the failure retry-safe with high
 confidence.
+
+## CLI
+
+```bash
+python -m agent diagnose                    # one pass over all DAGs
+python -m agent diagnose --dag partner_file_ingestion
+python -m agent diagnose --auto-remediate   # allow safe auto-retries for this pass
+python -m agent diagnose --force            # re-diagnose runs already in the history
+python -m agent history                     # past diagnoses, newest first
+python -m agent show 3                      # one past diagnosis in full
+```
+
+A run that already has a diagnosis is skipped on later passes. Without that,
+running the monitor from cron every few minutes would pay Claude to diagnose
+the same failure again on every pass. `diagnose` exits with code 1 when
+Airflow is unreachable, the API key is rejected, or a run couldn't be
+diagnosed, so a scheduler can alert on it.
 
 To check the MCP server on its own, without calling Claude, run
 `python scripts/try_mcp_server.py`.
@@ -113,6 +131,6 @@ Things worth noticing:
 - [x] Phase 2 — Local Airflow + sample DAGs
 - [x] Phase 3 — Airflow MCP server
 - [x] Phase 4 — Diagnosis agent
-- [ ] Phase 5 — CLI interface
+- [x] Phase 5 — CLI + SQLite diagnosis history
 - [ ] Phase 6 — Tests
 - [ ] Phase 7 — Docs + demo path
