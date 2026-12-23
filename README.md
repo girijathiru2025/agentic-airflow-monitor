@@ -4,7 +4,7 @@ An agentic assistant that monitors Airflow DAG runs, diagnoses failures, and
 proposes or applies fixes — built with the **Model Context Protocol (MCP)** and
 the **Anthropic Claude API**.
 
-In progress: Phases 1–5 (local Airflow, MCP server, diagnosis agent, CLI with history) are working and unit-tested. Evals and docs are next.
+In progress: Phases 1–6 (local Airflow, MCP server, diagnosis agent, CLI with history) are working and unit-tested. An eval suite scores the diagnoses. Docs are next.
 
 ## What it does
 
@@ -30,7 +30,8 @@ agentic-airflow-monitor/
 ├── airflow/              # docker-compose + sample DAGs (incl. broken ones)
 ├── mcp_server_airflow/   # the MCP server (tool/data-access layer)
 ├── agent/                # the agentic loop, prompts, diagnosis logic (reasoning layer)
-├── tests/                # tests for MCP tools + agent reasoning
+├── tests/                # unit tests (Claude and Airflow faked)
+├── evals/                # scores Claude's diagnoses on failures with known answers
 ├── .env.example          # config template (copy to .env; secrets never committed)
 └── requirements.txt      # Python deps for the MCP server + agent
 ```
@@ -97,6 +98,54 @@ The unit tests need no Docker or API key and make no network calls. Only the
 outer edges are faked (Airflow's HTTP API and Claude's responses); the MCP
 tools are called over the real protocol through an in-memory client.
 
+## Evals
+
+The unit tests check the code around Claude. The evals check Claude's answers:
+
+```bash
+python -m evals                                          # 8 cases, 3 attempts each
+python -m evals --case schema_drift_revenue --repeat 10
+```
+
+This calls the real Claude API, so it needs an API key and costs a little.
+It doesn't need Docker: the failures in `evals/cases/` are replayed through
+the real MCP server. Two were recorded from the sample DAGs; six are
+handwritten on the same log format. Two of the eight are transient failures
+that should be retried, so an agent that always refuses can't score well.
+
+Each diagnosis gets five yes/no checks, in plain code with no LLM judge:
+
+| Check | Passes when |
+|---|---|
+| task | it names the task that actually failed |
+| category | the root-cause category is correct |
+| retry | `retry_safe` is correct |
+| evidence | every quote really appears in the log or DAG source |
+| cause | the root cause states the key facts (e.g. both column names) |
+
+The report also counts unsafe retries: a high-confidence "safe to retry" on a
+failure that needs a fix, which `--auto-remediate` would have acted on.
+
+### What the evals found
+
+The first run showed the agent labelling every SQL syntax error `code_bug`.
+The category definitions were Python comments in `agent/models.py`, so they
+never reached the model: it saw only the category names. Moving them into the
+schema Claude receives fixed it (`claude-haiku-5-5`, December 2026):
+
+| Passed every check | Before | After |
+|---|---|---|
+| All 8 cases x 3 | 20/24 | 24/24 |
+| `bad_sql_syntax` x 3 | 0/3 | 3/3 |
+| `schema_drift_revenue` x 10 (separate run) | 9/10 | 10/10 |
+| Unsafe retries (both runs) | 0 | 0 |
+
+The `bad_sql_syntax` change is the clear one; 9/10 to 10/10 could be chance.
+The "before" scores were re-graded after fixing a grader bug that rejected
+correct quotes over whitespace. The definitions were written after seeing
+these failures, and eight cases is a small set, so 24/24 means these known
+problems are fixed, not that the agent is always right.
+
 ## Sample diagnosis
 
 This is a real diagnosis the agent produced for `partner_file_ingestion`,
@@ -142,5 +191,5 @@ Things worth noticing:
 - [x] Phase 3 — Airflow MCP server
 - [x] Phase 4 — Diagnosis agent
 - [x] Phase 5 — CLI + SQLite diagnosis history
-- [ ] Phase 6 — Tests (unit tests done; evals next)
+- [x] Phase 6 — Tests + evals
 - [ ] Phase 7 — Docs + demo path
