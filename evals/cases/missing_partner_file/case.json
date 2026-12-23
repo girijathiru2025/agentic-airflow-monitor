@@ -1,0 +1,58 @@
+{
+  "origin": "recorded",
+  "run": {
+    "dag_id": "partner_file_ingestion",
+    "dag_run_id": "manual__2026-12-17T00:10:19.833664+00:00",
+    "state": "failed",
+    "run_type": "manual",
+    "start_date": "2026-12-17T00:10:19.942124+00:00",
+    "end_date": "2026-12-17T00:10:20.985786+00:00"
+  },
+  "task_instances": [
+    {
+      "task_id": "check_export_available",
+      "state": "failed",
+      "try_number": 1,
+      "operator": "_PythonDecoratedOperator",
+      "start_date": "2026-12-17T00:10:20.202921+00:00",
+      "end_date": "2026-12-17T00:10:20.372880+00:00",
+      "duration": 0.169959
+    },
+    {
+      "task_id": "load_export_to_warehouse",
+      "state": "upstream_failed",
+      "try_number": 0,
+      "operator": "_PythonDecoratedOperator",
+      "start_date": "2026-12-17T00:10:20.415597+00:00",
+      "end_date": "2026-12-17T00:10:20.415597+00:00",
+      "duration": 0.0
+    }
+  ],
+  "expected": {
+    "failed_task_id": "check_export_available",
+    "categories": [
+      "missing_upstream_data"
+    ],
+    "retry_safe": false,
+    "root_cause_mentions": [
+      [
+        "file",
+        "export"
+      ],
+      [
+        "not found",
+        "no partner",
+        "missing",
+        "not there",
+        "not present",
+        "did not",
+        "didn't",
+        "does not exist",
+        "never",
+        "not arrive",
+        "absent"
+      ]
+    ]
+  },
+  "earlier_runs": []
+}

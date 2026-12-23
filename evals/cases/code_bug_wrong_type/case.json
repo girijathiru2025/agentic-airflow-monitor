@@ -1,0 +1,74 @@
+{
+  "origin": "handwritten",
+  "run": {
+    "dag_id": "customer_spend_rollup",
+    "dag_run_id": "scheduled__2026-12-17T00:00:00+00:00",
+    "state": "failed",
+    "run_type": "scheduled",
+    "start_date": "2026-12-17T00:10:19+00:00",
+    "end_date": "2026-12-17T00:10:21+00:00"
+  },
+  "earlier_runs": [
+    {
+      "dag_id": "customer_spend_rollup",
+      "dag_run_id": "scheduled__2026-12-16T00:00:00+00:00",
+      "state": "failed",
+      "run_type": "scheduled",
+      "start_date": "2026-12-16T00:10:19+00:00",
+      "end_date": "2026-12-16T00:10:21+00:00"
+    },
+    {
+      "dag_id": "customer_spend_rollup",
+      "dag_run_id": "scheduled__2026-12-15T00:00:00+00:00",
+      "state": "failed",
+      "run_type": "scheduled",
+      "start_date": "2026-12-15T00:10:19+00:00",
+      "end_date": "2026-12-15T00:10:21+00:00"
+    }
+  ],
+  "task_instances": [
+    {
+      "task_id": "load_orders",
+      "state": "success",
+      "try_number": 1,
+      "operator": "_PythonDecoratedOperator",
+      "start_date": "2026-12-17T00:10:20.208000+00:00",
+      "end_date": "2026-12-17T00:10:20.373000+00:00",
+      "duration": 0.165
+    },
+    {
+      "task_id": "total_spend",
+      "state": "failed",
+      "try_number": 1,
+      "operator": "_PythonDecoratedOperator",
+      "start_date": "2026-12-17T00:10:20.208000+00:00",
+      "end_date": "2026-12-17T00:10:20.373000+00:00",
+      "duration": 0.165
+    },
+    {
+      "task_id": "publish_totals",
+      "state": "upstream_failed",
+      "try_number": 0,
+      "operator": "_PythonDecoratedOperator",
+      "start_date": "2026-12-17T00:10:20.208000+00:00",
+      "end_date": "2026-12-17T00:10:20.373000+00:00",
+      "duration": 0.0
+    }
+  ],
+  "expected": {
+    "failed_task_id": "total_spend",
+    "categories": [
+      "code_bug"
+    ],
+    "retry_safe": false,
+    "root_cause_mentions": [
+      [
+        "list"
+      ],
+      [
+        "items",
+        "dict"
+      ]
+    ]
+  }
+}

@@ -1,0 +1,56 @@
+{
+  "origin": "recorded",
+  "run": {
+    "dag_id": "regional_revenue_report",
+    "dag_run_id": "manual__2026-12-17T00:26:16.758273+00:00",
+    "state": "failed",
+    "run_type": "manual",
+    "start_date": "2026-12-17T00:26:17.700450+00:00",
+    "end_date": "2026-12-17T00:26:19.642778+00:00"
+  },
+  "task_instances": [
+    {
+      "task_id": "stage_revenue_snapshot",
+      "state": "success",
+      "try_number": 1,
+      "operator": "_PythonDecoratedOperator",
+      "start_date": "2026-12-17T00:26:17.941093+00:00",
+      "end_date": "2026-12-17T00:26:18.179415+00:00",
+      "duration": 0.238322
+    },
+    {
+      "task_id": "query_regional_revenue",
+      "state": "failed",
+      "try_number": 1,
+      "operator": "_PythonDecoratedOperator",
+      "start_date": "2026-12-17T00:26:19.145840+00:00",
+      "end_date": "2026-12-17T00:26:19.392368+00:00",
+      "duration": 0.246528
+    },
+    {
+      "task_id": "publish_report",
+      "state": "upstream_failed",
+      "try_number": 0,
+      "operator": "_PythonDecoratedOperator",
+      "start_date": "2026-12-17T00:26:19.509823+00:00",
+      "end_date": "2026-12-17T00:26:19.509823+00:00",
+      "duration": 0.0
+    }
+  ],
+  "expected": {
+    "failed_task_id": "query_regional_revenue",
+    "categories": [
+      "schema_drift"
+    ],
+    "retry_safe": false,
+    "root_cause_mentions": [
+      [
+        "region"
+      ],
+      [
+        "market_segment"
+      ]
+    ]
+  },
+  "earlier_runs": []
+}

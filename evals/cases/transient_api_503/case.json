@@ -1,0 +1,62 @@
+{
+  "origin": "handwritten",
+  "run": {
+    "dag_id": "exchange_rate_sync",
+    "dag_run_id": "scheduled__2026-12-17T00:00:00+00:00",
+    "state": "failed",
+    "run_type": "scheduled",
+    "start_date": "2026-12-17T00:10:19+00:00",
+    "end_date": "2026-12-17T00:10:21+00:00"
+  },
+  "earlier_runs": [
+    {
+      "dag_id": "exchange_rate_sync",
+      "dag_run_id": "scheduled__2026-12-16T00:00:00+00:00",
+      "state": "success",
+      "run_type": "scheduled",
+      "start_date": "2026-12-16T00:10:19+00:00",
+      "end_date": "2026-12-16T00:10:21+00:00"
+    },
+    {
+      "dag_id": "exchange_rate_sync",
+      "dag_run_id": "scheduled__2026-12-15T00:00:00+00:00",
+      "state": "success",
+      "run_type": "scheduled",
+      "start_date": "2026-12-15T00:10:19+00:00",
+      "end_date": "2026-12-15T00:10:21+00:00"
+    }
+  ],
+  "task_instances": [
+    {
+      "task_id": "fetch_rates",
+      "state": "failed",
+      "try_number": 1,
+      "operator": "_PythonDecoratedOperator",
+      "start_date": "2026-12-17T00:10:20.208000+00:00",
+      "end_date": "2026-12-17T00:10:20.373000+00:00",
+      "duration": 0.165
+    },
+    {
+      "task_id": "store_rates",
+      "state": "upstream_failed",
+      "try_number": 0,
+      "operator": "_PythonDecoratedOperator",
+      "start_date": "2026-12-17T00:10:20.208000+00:00",
+      "end_date": "2026-12-17T00:10:20.373000+00:00",
+      "duration": 0.0
+    }
+  ],
+  "expected": {
+    "failed_task_id": "fetch_rates",
+    "categories": [
+      "transient_infrastructure"
+    ],
+    "retry_safe": true,
+    "root_cause_mentions": [
+      [
+        "503",
+        "unavailable"
+      ]
+    ]
+  }
+}
