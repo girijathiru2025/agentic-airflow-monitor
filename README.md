@@ -4,7 +4,7 @@ An agentic assistant that monitors Airflow DAG runs, diagnoses failures, and
 proposes or applies fixes — built with the **Model Context Protocol (MCP)** and
 the **Anthropic Claude API**.
 
-In progress: Phases 1–5 (local Airflow, MCP server, diagnosis agent, CLI with history) are working. Tests and docs are next.
+In progress: Phases 1–5 (local Airflow, MCP server, diagnosis agent, CLI with history) are working and unit-tested. Evals and docs are next.
 
 ## What it does
 
@@ -87,6 +87,16 @@ diagnosed, so a scheduler can alert on it.
 To check the MCP server on its own, without calling Claude, run
 `python scripts/try_mcp_server.py`.
 
+## Tests
+
+```bash
+python -m pytest
+```
+
+The unit tests need no Docker or API key and make no network calls. Only the
+outer edges are faked (Airflow's HTTP API and Claude's responses); the MCP
+tools are called over the real protocol through an in-memory client.
+
 ## Sample diagnosis
 
 This is a real diagnosis the agent produced for `partner_file_ingestion`,
@@ -132,5 +142,5 @@ Things worth noticing:
 - [x] Phase 3 — Airflow MCP server
 - [x] Phase 4 — Diagnosis agent
 - [x] Phase 5 — CLI + SQLite diagnosis history
-- [ ] Phase 6 — Tests
+- [ ] Phase 6 — Tests (unit tests done; evals next)
 - [ ] Phase 7 — Docs + demo path
