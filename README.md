@@ -211,3 +211,7 @@ Things worth noticing:
 - [x] Phase 5 — CLI + SQLite diagnosis history
 - [x] Phase 6 — Tests + evals
 - [x] Phase 7 — Docs + demo path
+
+## License
+
+[MIT](LICENSE)
