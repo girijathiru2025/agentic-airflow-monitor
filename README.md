@@ -1,10 +1,12 @@
 # Agentic Airflow Monitor
 
+[![tests](https://github.com/girijathiru2025/agentic-airflow-monitor/actions/workflows/tests.yml/badge.svg)](https://github.com/girijathiru2025/agentic-airflow-monitor/actions/workflows/tests.yml)
+
 An agentic assistant that monitors Airflow DAG runs, diagnoses failures, and
 proposes or applies fixes — built with the **Model Context Protocol (MCP)** and
 the **Anthropic Claude API**.
 
-In progress: Phases 1–6 (local Airflow, MCP server, diagnosis agent, CLI with history) are working and unit-tested. An eval suite scores the diagnoses. Docs are next.
+**[Demo walkthrough](DEMO.md)** | **[Architecture and design decisions](ARCHITECTURE.md)** | **[Eval results](#what-the-evals-found)**
 
 ## What it does
 
@@ -22,7 +24,7 @@ In progress: Phases 1–6 (local Airflow, MCP server, diagnosis agent, CLI with 
 
 The **MCP server is the tool/data-access layer** (it knows *how* to talk to
 Airflow) and the **agent is the reasoning layer** (it decides *what* to do). That
-boundary is the heart of the project — see `ARCHITECTURE.md` (added in Phase 7).
+boundary is the heart of the project — see [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## Repository layout
 
@@ -33,6 +35,8 @@ agentic-airflow-monitor/
 ├── agent/                # the agentic loop, prompts, diagnosis logic (reasoning layer)
 ├── tests/                # unit tests (Claude and Airflow faked)
 ├── evals/                # scores Claude's diagnoses on failures with known answers
+├── ARCHITECTURE.md       # how it fits together, and why
+├── DEMO.md               # step-by-step walkthrough
 ├── .env.example          # config template (copy to .env; secrets never committed)
 └── requirements.txt      # Python deps for the MCP server + agent
 ```
@@ -67,7 +71,8 @@ through the MCP server, prints a diagnosis, drafts an issue under `issues/`,
 and logs the result to a local SQLite file (`diagnoses.db`). Auto-retry stays
 off unless you set `AUTO_REMEDIATE=true` in `.env` or pass `--auto-remediate`.
 Even then it only retries when Claude rates the failure retry-safe with high
-confidence.
+confidence, and only once per run. If the retry fails too, the next pass drafts
+an issue.
 
 To see a successful auto-retry, trigger `supplier_price_sync`, wait for it to
 fail, then run:
@@ -90,7 +95,8 @@ python -m agent history                     # past diagnoses, newest first
 python -m agent show 3                      # one past diagnosis in full
 ```
 
-A run that already has a diagnosis is skipped on later passes. Without that,
+A run that already has a diagnosis is skipped on later passes, unless it was
+auto-retried and failed again. Without that,
 running the monitor from cron every few minutes would pay Claude to diagnose
 the same failure again on every pass. `diagnose` exits with code 1 when
 Airflow is unreachable, the API key is rejected, or a run couldn't be
@@ -107,7 +113,8 @@ python -m pytest
 
 The unit tests need no Docker or API key and make no network calls. Only the
 outer edges are faked (Airflow's HTTP API and Claude's responses); the MCP
-tools are called over the real protocol through an in-memory client.
+tools are called over the real protocol through an in-memory client. GitHub
+Actions runs them on every push to `main` and on pull requests.
 
 ## Evals
 
@@ -203,4 +210,4 @@ Things worth noticing:
 - [x] Phase 4 — Diagnosis agent
 - [x] Phase 5 — CLI + SQLite diagnosis history
 - [x] Phase 6 — Tests + evals
-- [ ] Phase 7 — Docs + demo path
+- [x] Phase 7 — Docs + demo path
