@@ -13,7 +13,7 @@ Design notes (the "why" behind the code):
 
 * **No reasoning here.** Tools return facts; deciding *what* is wrong and
   *whether* to retry is the agent's job. That boundary is the core idea of
-  the project (see ARCHITECTURE.md, Phase 7).
+  the project (see ARCHITECTURE.md).
 * **The docstring IS the tool description.** MCPServer sends each function's
   docstring and type hints to the client as the tool's description and JSON
   Schema, so the LLM reads them to decide when/how to call each tool. They're
@@ -231,6 +231,9 @@ async def clear_and_retry_task(
         cleared = await _client().clear_task(dag_id, dag_run_id, task_id, dry_run=dry_run)
     except AirflowAPIError as exc:
         raise ToolError(str(exc)) from exc
+    if not cleared:
+        # Airflow answers 200 even when nothing matched, e.g. a wrong task_id.
+        raise ToolError(f"Nothing to retry: no failed task '{task_id}' in run '{dag_run_id}' of DAG '{dag_id}'.")
     return {
         "dry_run": dry_run,
         "cleared_tasks": [ti.get("task_id") for ti in cleared],

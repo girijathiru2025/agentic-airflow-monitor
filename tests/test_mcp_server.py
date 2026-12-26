@@ -112,3 +112,10 @@ async def test_clear_and_retry_reports_what_it_did(airflow_http, dry_run, messag
     assert json.loads(requests[0].content)["dry_run"] is dry_run
     assert data["cleared_tasks"] == ["load"]
     assert message in data["message"]
+
+
+async def test_retry_that_clears_nothing_is_an_error(airflow_http):
+    airflow_http(lambda r: httpx.Response(200, json={"task_instances": []}))
+    outcome = await call("clear_and_retry_task", dag_id="d", dag_run_id="r", task_id="typo")
+    assert outcome.is_error
+    assert "Nothing to retry: no failed task 'typo'" in outcome.text

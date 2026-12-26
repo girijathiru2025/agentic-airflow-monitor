@@ -1,4 +1,6 @@
 """The agentic loop, driven by a scripted Claude."""
+import anthropic
+import httpx2
 import pytest
 
 from agent.investigator import InvestigationError, investigate
@@ -61,3 +63,20 @@ async def test_ending_without_a_diagnosis_is_an_error(settings, stop_reason):
     claude = FakeClaude(claude_response(stop_reason=stop_reason))
     with pytest.raises(InvestigationError, match=stop_reason):
         await investigate(claude, FakeTools(), settings, "d", "r")
+
+
+@pytest.mark.parametrize("stop_reason, text", [
+    ("max_tokens", '{"failed_task_id": "lo'), ("refusal", "I can't help with that."),
+])
+async def test_unparsable_answer_is_an_investigation_error(settings, stop_reason, text):
+    """Uses the real SDK, which raises while parsing, so FakeClaude can't show this."""
+    body = {
+        "id": "msg_1", "type": "message", "role": "assistant", "model": "test-model",
+        "content": [{"type": "text", "text": text}], "stop_reason": stop_reason, "stop_sequence": None,
+        "usage": {"input_tokens": 1, "output_tokens": 1},
+    }
+    transport = httpx2.MockTransport(lambda request: httpx2.Response(200, json=body))
+    async with anthropic.DefaultAsyncHttpxClient(transport=transport) as http_client:
+        claude = anthropic.AsyncAnthropic(api_key="test-key", http_client=http_client)
+        with pytest.raises(InvestigationError, match="not a valid diagnosis"):
+            await investigate(claude, FakeTools(), settings, "d", "r")

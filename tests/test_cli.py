@@ -48,9 +48,12 @@ def test_diagnose_exits_1_if_the_pass_cannot_run(fake_pass, capsys):
     assert "Airflow is down" in capsys.readouterr().err
 
 
-def test_bad_arguments_exit_2():
+@pytest.mark.parametrize("argv", [
+    ["nonsense"], ["diagnose", "--max-runs", "-1"], ["diagnose", "--max-runs", "0"], ["history", "--limit", "0"],
+])
+def test_bad_arguments_exit_2(argv):
     with pytest.raises(SystemExit) as exc:
-        cli.main(["nonsense"])
+        cli.main(argv)
     assert exc.value.code == 2
 
 

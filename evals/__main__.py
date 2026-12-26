@@ -23,6 +23,7 @@ from pathlib import Path
 
 import anthropic
 
+from agent.cli import positive_int
 from agent.config import Settings
 from agent.investigator import InvestigationError, investigate
 from evals.cases import Case, load_cases, replay
@@ -143,19 +144,12 @@ def save(samples: list[Sample], model: str, directory: Path) -> Path:
     return path
 
 
-def _positive(text: str) -> int:
-    value = int(text)
-    if value < 1:
-        raise argparse.ArgumentTypeError("must be at least 1")
-    return value
-
-
 def main(argv: list[str] | None = None) -> int:
     sys.stdout.reconfigure(encoding="utf-8")
     cases = load_cases()
     parser = argparse.ArgumentParser(prog="python -m evals", description="Score the agent on failures with known answers.")
     parser.add_argument("--case", action="append", choices=[c.name for c in cases], help="only this case (repeatable)")
-    parser.add_argument("--repeat", type=_positive, default=3, metavar="N", help="attempts per case (default 3)")
+    parser.add_argument("--repeat", type=positive_int, default=3, metavar="N", help="attempts per case (default 3)")
     parser.add_argument("--model", help="override ANTHROPIC_MODEL")
     args = parser.parse_args(argv)
 

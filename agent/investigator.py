@@ -54,16 +54,21 @@ async def investigate(
     record = Investigation(diagnosis=None)  # type: ignore[arg-type]  # filled in at the end
 
     for _ in range(settings.max_tool_rounds):
-        response = await claude.messages.parse(
-            model=settings.model,
-            max_tokens=16000,
-            system=SYSTEM_PROMPT,
-            tools=tool_defs,
-            messages=messages,
-            output_format=Diagnosis,            # final answer must match this schema
-            output_config={"effort": "medium"},  # enough depth for log diagnosis, keeps cost low
-            cache_control={"type": "ephemeral"},  # re-sent prefix (system+tools+history) is cached
-        )
+        try:
+            response = await claude.messages.parse(
+                model=settings.model,
+                max_tokens=16000,
+                system=SYSTEM_PROMPT,
+                tools=tool_defs,
+                messages=messages,
+                output_format=Diagnosis,            # final answer must match this schema
+                output_config={"effort": "medium"},  # enough depth for log diagnosis, keeps cost low
+                cache_control={"type": "ephemeral"},  # re-sent prefix (system+tools+history) is cached
+            )
+        except ValueError as exc:
+            # The SDK couldn't parse the answer as a Diagnosis: it was cut off
+            # at max_tokens, or Claude replied in prose (e.g. a refusal).
+            raise InvestigationError(f"Claude's answer was not a valid diagnosis ({type(exc).__name__}).") from exc
         # With prompt caching, input is split three ways; sum them for the true total.
         u = response.usage
         record.input_tokens += u.input_tokens + (u.cache_creation_input_tokens or 0) + (u.cache_read_input_tokens or 0)

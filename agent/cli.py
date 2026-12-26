@@ -22,6 +22,13 @@ from agent.models import Diagnosis
 from agent.runner import MonitorError, run_once
 
 
+def positive_int(text: str) -> int:
+    value = int(text)
+    if value < 1:
+        raise argparse.ArgumentTypeError("must be at least 1")
+    return value
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="python -m agent",
@@ -36,11 +43,11 @@ def build_parser() -> argparse.ArgumentParser:
         help="allow (or with --no-auto-remediate, forbid) auto-retry; overrides AUTO_REMEDIATE in .env",
     )
     d.add_argument("--force", action="store_true", help="re-diagnose runs that are already in the history")
-    d.add_argument("--max-runs", type=int, default=10, metavar="N", help="diagnose at most N runs (default 10)")
+    d.add_argument("--max-runs", type=positive_int, default=10, metavar="N", help="diagnose at most N runs (default 10)")
 
     h = sub.add_parser("history", help="list past diagnoses")
     h.add_argument("--dag", metavar="DAG_ID", help="only show this DAG")
-    h.add_argument("--limit", type=int, default=20, metavar="N", help="show the last N (default 20)")
+    h.add_argument("--limit", type=positive_int, default=20, metavar="N", help="show the last N (default 20)")
 
     s = sub.add_parser("show", help="print one past diagnosis in full")
     s.add_argument("id", type=int, help="the ID from `history`")
