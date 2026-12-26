@@ -1,6 +1,7 @@
 """One monitoring pass: which runs get diagnosed, and what stops the pass."""
 import json
 from contextlib import asynccontextmanager
+from dataclasses import replace
 
 import anthropic
 import pytest
@@ -26,9 +27,9 @@ def history(settings):
 @pytest.fixture
 def world(monkeypatch, make_diagnosis):
     """Fake the MCP connection and investigate(). `errors` maps dag_id -> exception."""
-    def setup(runs, errors=None, listing_error=None):
+    def setup(runs, errors=None, listing_error=None, **diagnosis):
         listing = ToolOutcome(listing_error or json.dumps(runs), bool(listing_error))
-        tools = FakeTools(list_dag_runs=listing)
+        tools = FakeTools(list_dag_runs=listing, clear_and_retry_task=ToolOutcome("cleared", False))
         investigated = []
 
         @asynccontextmanager
@@ -39,7 +40,7 @@ def world(monkeypatch, make_diagnosis):
             investigated.append((dag_id, run_id))
             if errors and dag_id in errors:
                 raise errors[dag_id]
-            return Investigation(make_diagnosis())
+            return Investigation(make_diagnosis(**diagnosis))
 
         monkeypatch.setattr("agent.runner.mcp_bridge.connect", connect)
         monkeypatch.setattr("agent.runner.investigate", investigate)
@@ -67,6 +68,26 @@ async def test_second_pass_skips_diagnosed_runs_unless_forced(settings, history,
     assert await go(settings, history) == []
     assert len(await go(settings, history, force=True)) == 1
     assert len(investigated) == 2
+
+
+async def test_failed_retry_is_diagnosed_once_more_then_left_to_a_human(settings, history, world):
+    settings = replace(settings, auto_remediate=True)
+    errors = {}
+    # The run is still failed on every pass, i.e. the retry never helps.
+    tools, investigated = world([run("a", "1")], errors=errors, retry_safe=True)
+
+    async def actions(**kw):
+        return [r.remediation and r.remediation.action for r in await go(settings, history, **kw)]
+
+    assert await actions() == ["retried"]
+    errors["a"] = InvestigationError("gave up")
+    assert await actions() == [None]  # an errored attempt doesn't lose the escalation
+    errors.clear()
+    assert await actions() == ["issue_drafted"]
+    assert await actions() == []  # handed over: later passes skip it
+    assert await actions(force=True) == ["issue_drafted"]  # even --force won't retry twice
+    assert [name for name, _ in tools.calls].count("clear_and_retry_task") == 1
+    assert len(investigated) == 4
 
 
 async def test_max_runs_caps_the_number_of_diagnoses(settings, world):

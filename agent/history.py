@@ -5,7 +5,8 @@ Two jobs:
      it cost? (`python -m agent history` / `show`)
   2. Deduplication: a failed run that already has a diagnosis is skipped on the
      next pass, so running the monitor every few minutes doesn't pay Claude to
-     re-diagnose the same failure over and over.
+     re-diagnose the same failure over and over. The exception is a run that was
+     auto-retried and failed again: it gets one more diagnosis, for a human.
 
 It's an append-only log: re-diagnosing with --force adds a new row rather than
 overwriting, so you can compare how the agent's answer changed. Failed
@@ -88,12 +89,24 @@ class History:
             conn.close()  # `with conn` alone does NOT close the connection
 
     def already_diagnosed(self, dag_id: str, dag_run_id: str) -> bool:
+        return bool(self._actions(dag_id, dag_run_id))
+
+    def was_retried(self, dag_id: str, dag_run_id: str) -> bool:
+        """Has this run ever been auto-retried? If so it must not be again."""
+        return "retried" in self._actions(dag_id, dag_run_id)
+
+    def awaiting_retry_result(self, dag_id: str, dag_run_id: str) -> bool:
+        """Was a retry the last thing done? If the run is failed now, the retry didn't work."""
+        return self._actions(dag_id, dag_run_id)[-1:] == ["retried"]
+
+    def _actions(self, dag_id: str, dag_run_id: str) -> list[str]:
+        """What was done after each successful diagnosis of this run, oldest first."""
         with self._db() as conn:
-            row = conn.execute(
-                "SELECT 1 FROM diagnoses WHERE dag_id = ? AND dag_run_id = ? AND error IS NULL LIMIT 1",
+            rows = conn.execute(
+                "SELECT action FROM diagnoses WHERE dag_id = ? AND dag_run_id = ? AND error IS NULL ORDER BY id",
                 (dag_id, dag_run_id),
-            ).fetchone()
-        return row is not None
+            ).fetchall()
+        return [r["action"] for r in rows]
 
     def record(self, report: RunReport, model: str) -> int:
         """Append one run's outcome. Returns the new row id."""

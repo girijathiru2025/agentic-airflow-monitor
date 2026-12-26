@@ -7,6 +7,7 @@ one state-changing action auditable and easy to reason about:
     AUTO_REMEDIATE off (default)          -> draft an issue for a human
     on, retry_safe and confidence=high    -> clear + retry the task via MCP
     on, anything else                     -> draft an issue for a human
+    this run was already auto-retried     -> draft an issue, never retry twice
 
 Issues are drafted as local Markdown files (ISSUES_DIR) - a stand-in for
 opening a real GitHub issue, which can be swapped in later.
@@ -32,13 +33,19 @@ class RemediationResult:
 
 
 def should_auto_retry(diagnosis: Diagnosis, settings: Settings) -> bool:
-    """The whole auto-remediation policy, in one line."""
+    """Is this failure safe to retry? (remediate() also caps it at one retry per run.)"""
     return settings.auto_remediate and diagnosis.retry_safe and diagnosis.confidence == "high"
 
 
 async def remediate(
-    tools: AirflowTools, settings: Settings, dag_id: str, dag_run_id: str, diagnosis: Diagnosis
+    tools: AirflowTools, settings: Settings, dag_id: str, dag_run_id: str, diagnosis: Diagnosis,
+    already_retried: bool = False,
 ) -> RemediationResult:
+    if already_retried:
+        note = "This run was already auto-retried once and failed again, so it was not retried again."
+        path = draft_issue(settings.issues_dir, dag_id, dag_run_id, diagnosis, note=note)
+        return RemediationResult("issue_drafted", str(path))
+
     if should_auto_retry(diagnosis, settings):
         outcome = await tools.call(
             "clear_and_retry_task",

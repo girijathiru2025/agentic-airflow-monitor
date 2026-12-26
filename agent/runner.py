@@ -89,7 +89,10 @@ async def _pass(claude, tools, settings, history, dag_id, force, max_runs, on_ev
 
     targets = []
     for run in failed:
-        if history and not force and history.already_diagnosed(run["dag_id"], run["dag_run_id"]):
+        ids = (run["dag_id"], run["dag_run_id"])
+        if history and history.awaiting_retry_result(*ids):
+            on_event(f"   {run['dag_id']}: auto-retry did not fix it; diagnosing again for a human")
+        elif history and not force and history.already_diagnosed(*ids):
             on_event(f"   skip {run['dag_id']}: run already diagnosed (--force to redo)")
             continue
         targets.append(run)
@@ -112,7 +115,8 @@ async def _pass(claude, tools, settings, history, dag_id, force, max_runs, on_ev
             on_event(f"   !! could not diagnose: {exc}")
             report = RunReport(d_id, run_id, None, None, error=str(exc))
         else:
-            result = await remediate(tools, settings, d_id, run_id, inv.diagnosis)
+            already_retried = history is not None and history.was_retried(d_id, run_id)
+            result = await remediate(tools, settings, d_id, run_id, inv.diagnosis, already_retried)
             report = RunReport(d_id, run_id, inv, result)
 
         # Record each run as soon as it's done, so a crash later in the

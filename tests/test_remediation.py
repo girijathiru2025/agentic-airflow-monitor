@@ -49,6 +49,16 @@ async def test_failed_retry_falls_back_to_an_issue(settings, make_diagnosis):
     assert "Auto-retry failed: HTTP 409: conflict" in Path(result.detail).read_text(encoding="utf-8")
 
 
+async def test_a_run_is_never_retried_twice(settings, make_diagnosis):
+    tools = FakeTools()
+    result = await remediate(
+        tools, replace(settings, auto_remediate=True), "dag", RUN_ID, make_diagnosis(retry_safe=True),
+        already_retried=True)
+    assert result.action == "issue_drafted"
+    assert tools.calls == []
+    assert "already auto-retried once" in Path(result.detail).read_text(encoding="utf-8")
+
+
 def test_issue_has_windows_safe_name_and_key_content(tmp_path, make_diagnosis):
     path = draft_issue(tmp_path, "dag", RUN_ID, make_diagnosis())
     assert path.name == "dag__manual__2026-12-16T04-53-11.855119-00-00.md"
