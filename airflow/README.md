@@ -1,6 +1,6 @@
 # airflow/
 
-Local Airflow 2.10 (LocalExecutor + Postgres, via Docker Compose) with three
+Local Airflow 2.10 (LocalExecutor + Postgres, via Docker Compose) with four
 sample DAGs used to exercise the diagnosis agent built in later phases.
 
 ## Why LocalExecutor, not Celery
@@ -17,23 +17,26 @@ That's the stable `/api/v1` API in the 2.x line. Airflow 3.x reworked the API
 significantly, so pinning to 2.10 keeps the MCP server's contract simple and
 well-documented.
 
-## The three DAGs
+## The four DAGs
 
 | DAG | Behavior | Root cause (planted on purpose) |
 |---|---|---|
 | `daily_sales_etl` | Always succeeds | — (control case; the agent should leave it alone) |
 | `regional_revenue_report` | Fails on the 2nd task | Schema drift: the report's SQL still selects a column (`region`) that the upstream snapshot now calls `market_segment` |
 | `partner_file_ingestion` | Fails on the 1st task | Missing upstream dependency: the partner's export file the DAG expects never arrives |
+| `supplier_price_sync` | Fails on the 1st task, then succeeds when retried | Transient outage: the `supplier-api` container answers the first request of each DAG run with a 503 |
 
-Two different failing DAGs on purpose — the diagnosis agent needs more than
-one root-cause pattern to actually demonstrate reasoning, not just log
-pattern-matching against a single failure signature.
+Different failures on purpose — the diagnosis agent needs more than one
+root-cause pattern to actually demonstrate reasoning, not just log
+pattern-matching against a single failure signature. Only
+`supplier_price_sync` should be auto-retried; the other two need a human.
 
 **The DAG code deliberately contains no hints.** No "BUG" comments, no
 "broken" tags or names: they read like ordinary production DAGs. The agent
 reads the DAG source while diagnosing, so any explanatory comment would let
-it copy the answer instead of working it out from the logs and code. This
-README is the only place the planted bugs are documented.
+it copy the answer instead of working it out from the logs and code. The
+planted failures are documented only here and in `supplier_api/server.py`,
+which the agent's tools can't read.
 
 ## Running it
 

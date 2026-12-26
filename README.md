@@ -9,7 +9,8 @@ In progress: Phases 1–6 (local Airflow, MCP server, diagnosis agent, CLI with 
 ## What it does
 
 1. A local **Airflow** instance runs a few sample DAGs, including intentionally
-   broken ones (schema drift in a report's SQL, a missing upstream partner file).
+   broken ones (schema drift in a report's SQL, a missing upstream partner file, a brief
+   API outage).
 2. A custom **MCP server** wraps the Airflow REST API and exposes tools like
    `list_dag_runs`, `get_failed_tasks`, `get_task_logs`, `clear_and_retry_task`,
    and `get_dag_source`.
@@ -54,8 +55,8 @@ source .venv/bin/activate          # Windows: .venv\Scripts\Activate.ps1
 pip install -r requirements.txt
 cp .env.example .env               # then set ANTHROPIC_API_KEY in .env
 
-# 3. Make something fail: in the Airflow UI, trigger all three DAGs
-#    (daily_sales_etl succeeds; the other two fail on purpose)
+# 3. Make something fail: in the Airflow UI, trigger all four DAGs
+#    (daily_sales_etl succeeds; the other three fail on purpose)
 
 # 4. Run one monitoring pass
 python -m agent diagnose
@@ -67,6 +68,16 @@ and logs the result to a local SQLite file (`diagnoses.db`). Auto-retry stays
 off unless you set `AUTO_REMEDIATE=true` in `.env` or pass `--auto-remediate`.
 Even then it only retries when Claude rates the failure retry-safe with high
 confidence.
+
+To see a successful auto-retry, trigger `supplier_price_sync`, wait for it to
+fail, then run:
+
+```bash
+python -m agent diagnose --dag supplier_price_sync --auto-remediate
+```
+
+Its supplier API is down only for the first request of each run, so the
+retried run should turn green in the Airflow UI.
 
 ## CLI
 
